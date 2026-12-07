@@ -24,6 +24,115 @@ app.get('/students', (req, res) => {
     });
 });
 
+// POST /students - recieves new student data and inserts into mysql
+app.post('/students', (req, res) => {
+    const { first_name, last_name, grade_level } = req.body;
+
+    // VALIDATION - reject if any field is missing
+        if (!first_name || !last_name || !grade_level) {
+            return res.status(400).json({
+                error: 'first_name, last_name, and grade_level are required'
+            });
+        }
+
+        const sql = 'INSERT INTO students (first_name, last_name, grade_level) VALUES (?, ?, ?)';
+
+        db.query(sql, [first_name, last_name, grade_level], (error, results) => {
+            if (error) {
+                console.error('Error adding student:', error);
+                return res.status(500).json({error: 'Failed to add student'});
+            }
+
+            res.status(201).json({
+                message: 'Student added successfully',
+                studentId: results.insertId
+            });
+        });
+});
+
+// POST /users - creates a new user account
+app.post('/users', (req, res) => {
+    const {first_name, last_name, email, password} = req.body;
+
+    if (!first_name || !last_name || !email || !password) {
+        return res.status(400).json({
+            error: 'first_name, last_name, email, and password are required'
+        });
+    }
+
+    if (password.length < 8) {
+        return res.status(400).json({
+            error: 'Password must be at least 8 characters long'
+        });
+    }
+
+    const sepcialChar = /[/[!@#$%]/;
+    if (!sepcialChar.test(password)) {
+        return res.status(400).json({
+            error: 'password must have at least one special character ! @ # $ %'
+        });
+    }
+
+    const sql = 'INSERT INTO users (first_name, last_name, email, password) VALUES (?, ?, ?, ?)';
+
+    db.query(sql, [first_name, last_name, email, password], (error, results) => {
+        if (error) {
+            console.error('Error creating user:', error);
+            return res.status(500).json({
+                error: 'Failed to create user'
+            });
+        }
+        res.status(201).json({
+            message: 'User created successfully',
+            userId: results.insertId
+        });
+    });
+});
+
+// GET /users - returns all users (password excluded)
+app.get('/users', (req, res) => {
+    const sql = 'SELECT id, first_name, last_name, email FROM users';
+    db.query(sql, (error, results) => {
+        if (error) return res.status(500).json({error: 'Failed to get users'});
+        res.json(results);
+    });
+});
+
+// POST /login - checks email and password against users table
+app.post('/login', (req, res) => {
+    const {email, password} = req.body;
+    
+    if (!email || !password) {
+        return res.status(400).json({error: 'Email and password are required'});
+    }
+    
+    const sql = 'SELECT * FROM users WHERE email = ?';
+
+    db.query(sql, [email], (error, results) => {
+        if (error) {
+            console.error('Login query error:', error);
+            return res.status(500).json({error: 'Something went wrong'});
+        }
+
+        if (res.length === 0) {
+            return res.status(401).json({error: 'Invalid email or password'});
+        }
+
+        const user = results[0];
+
+        if (user.password !== password) {
+            return res.status(401).json({error: 'Invali email or password'});
+        }
+
+        // step 5: login successful - return name so front end can update the navbar
+        res.status(201).json({
+            message: 'Login successful',
+            first_name: user.first_name,
+            last_name: user.last_name
+        });
+    });
+});
+
 // GET /classes - returns all classes from mysql
 app.get('/classes', (req, res) => {
     const sql = 'SELECT * FROM classes';
